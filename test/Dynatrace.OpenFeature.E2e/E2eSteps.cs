@@ -170,9 +170,6 @@ public sealed class E2eSteps
     public Task ShutDownAsync() => Api.Instance.ShutdownAsync();
 
     [StepDefinition("a mock server is running")]
-    public void AMockServerIsRunning() => UseMockServer(sseEnabled: false);
-
-    [StepDefinition("a mock server with SSE enabled is running")]
     public void AMockServerWithSseEnabledIsRunning() => UseMockServer(sseEnabled: true);
 
     [StepDefinition("SSE is disabled by configuration")]
