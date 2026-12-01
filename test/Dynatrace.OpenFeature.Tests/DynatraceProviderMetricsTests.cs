@@ -168,7 +168,7 @@ public class DynatraceProviderMetricsTests
     }
 
     [Fact]
-    public async Task StoreFlags_DropsEvaluationsStillTaggedWithTheOutgoingVersion()
+    public async Task StoreFlags_KeepsEvaluationsTaggedWithAnOlderFlagVersion()
     {
         _cdnServer.Enqueue(MockResponse.Status(200).Body(TestFixtures.FlagConfig));
         _metricsServer.Enqueue(MockResponse.Status(202));
@@ -177,11 +177,14 @@ public class DynatraceProviderMetricsTests
         var hook = HookOf(provider);
         provider.StoreFlags(TestFixtures.FlagConfig.Replace("1741780800", "1741780900"));
 
-        // an evaluation that began under v1 but finished after the switch
+        // flag version older than the set version
         await Evaluate(hook, StaticDetails("1741780800"));
         await provider.ShutdownAsync();
 
-        Assert.Null(await _metricsServer.TakeRequestAsync(TimeSpan.FromMilliseconds(200)));
+        var request = await _metricsServer.TakeRequestAsync(Wait);
+        Assert.NotNull(request);
+        Assert.Contains("\"version\":\"1741780900\",\"sdkType\"", request!.Body); // batch keeps the set version
+        Assert.Contains("\"count\":1,\"version\":\"1741780800\"}", request.Body); // record carries the flag version
     }
 
 
@@ -339,5 +342,38 @@ public class DynatraceProviderMetricsSdkTests : IAsyncLifetime
         Assert.Contains("\"flagKey\":\"my-bool-flag\"", request.Body);
         Assert.Contains("\"flagKey\":\"no-such-flag\"", request.Body);
         Assert.Contains("\"errorCode\":\"flag_not_found\"", request.Body);
+    }
+
+    [Fact]
+    public async Task ClientEvaluations_BatchCarriesTheSetVersionAndRecordsCarryTheFlagVersion()
+    {
+        var config = TestFixtures.FlagConfig.Replace(
+            "\"defaultVariant\": \"on\",",
+            "\"defaultVariant\": \"on\", \"metadata\": { \"version\": \"1741780700\" },");
+        _cdnServer.Enqueue(MockResponse.Status(200).Body(config));
+        _metricsServer.Enqueue(MockResponse.Status(202));
+        var provider = new DynatraceProvider(
+            TestFixtures.SdkKey,
+            new DynatraceProviderOptions { MetricsFlushInterval = TimeSpan.FromMinutes(5) },
+            new FlagdCore(),
+            new CdnFetcher(
+                DynatraceProvider.BuildCdnUrl(TestFixtures.SdkKey, null),
+                _cdnServer.CreateClient(),
+                new RetryStrategy(new Random(42), (_, _) => Task.CompletedTask)),
+            _metricsServer.CreateClient(),
+            DynatraceProvider.PollIntervalSseDisconnected,
+            DynatraceProvider.GracePeriod);
+        await Api.Instance.SetProviderAsync(Domain, provider);
+        var client = Api.Instance.GetClient(Domain);
+
+        await client.GetBooleanValueAsync("my-bool-flag", false);
+        await Api.Instance.ShutdownAsync();
+
+        var request = await _metricsServer.TakeRequestAsync(TimeSpan.FromSeconds(5));
+        Assert.NotNull(request);
+        using var document = System.Text.Json.JsonDocument.Parse(request!.Body);
+        Assert.Equal("1741780800", document.RootElement.GetProperty("version").GetString()); // set version
+        var evaluation = document.RootElement.GetProperty("evaluations").EnumerateArray().Single();
+        Assert.Equal("1741780700", evaluation.GetProperty("version").GetString()); // flag version
     }
 }

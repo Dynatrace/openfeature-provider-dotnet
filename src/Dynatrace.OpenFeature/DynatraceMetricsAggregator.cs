@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Dynatrace.OpenFeature;
 
-/// <summary>Two-level aggregate map: <c>map[flagKey][variant, reason, errorCode, timestampSec]</c>.</summary>
+/// <summary>Two-level aggregate map: <c>map[flagKey][variant, reason, errorCode, timestampSec, version]</c>.</summary>
 internal sealed class DynatraceMetricsAggregator
 {
     private readonly object _lock = new object();
@@ -29,7 +29,7 @@ internal sealed class DynatraceMetricsAggregator
         _logger = logger;
     }
 
-    /// <summary>The latest config version observed in flag-evaluation metadata, or <c>null</c> if none yet.</summary>
+    /// <summary>The flag set (config) version sent as the batch-level version, or <c>null</c> if none yet.</summary>
     public string? Version
     {
         get
@@ -53,7 +53,7 @@ internal sealed class DynatraceMetricsAggregator
         }
     }
 
-    /// <summary>Records one evaluation; dropped with no version, a version mismatch, or a new flag over the cap.</summary>
+    /// <summary>Records one evaluation keyed by its flag version; dropped with no set version or a new flag over the cap.</summary>
     public void Record(
         string flagKey, string variant, string reason, string? errorCode, long timestampSec, string? evaluationVersion = null)
     {
@@ -62,11 +62,6 @@ internal sealed class DynatraceMetricsAggregator
             if (_version is null)
             {
                 _logger?.LogDebug("dropping evaluation for '{FlagKey}': no config version observed yet", flagKey);
-                return;
-            }
-
-            if (evaluationVersion is not null && _version != evaluationVersion)
-            {
                 return;
             }
 
@@ -82,7 +77,7 @@ internal sealed class DynatraceMetricsAggregator
                 _aggregateMetrics[flagKey] = flagEvaluations;
             }
 
-            var key = new EvaluationMetricKey(variant, reason, errorCode, timestampSec);
+            var key = new EvaluationMetricKey(variant, reason, errorCode, timestampSec, evaluationVersion);
             if (!flagEvaluations.TryGetValue(key, out var aggregation))
             {
                 aggregation = new EvaluationMetricAggregation(key);
@@ -93,7 +88,7 @@ internal sealed class DynatraceMetricsAggregator
         }
     }
 
-    /// <summary>Records the latest config version observed in flag-evaluation metadata. Blank values are ignored.</summary>
+    /// <summary>Records the flag set (config) version, sent as the batch-level version. Blank values are ignored.</summary>
     public void SetVersion(string? version)
     {
         if (version is null || string.IsNullOrWhiteSpace(version))

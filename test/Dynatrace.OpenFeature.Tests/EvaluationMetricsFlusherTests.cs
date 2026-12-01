@@ -48,7 +48,7 @@ public class EvaluationMetricsFlusherTests
     {
         _metricsServer.Enqueue(MockResponse.Status(202));
         var aggregator = VersionedAggregator();
-        aggregator.Record("header-redesign", "control", "targeting_match", null, 1741780820L);
+        aggregator.Record("header-redesign", "control", "targeting_match", null, 1741780820L, "1741780700");
         aggregator.Record("deleted-flag", "__default__", "error", "flag_not_found", 1741780820L);
 
         await Flusher(aggregator).ShutdownAsync();
@@ -66,11 +66,11 @@ public class EvaluationMetricsFlusherTests
         Assert.Contains("\"providerName\":\"dynatrace\"", body);
         Assert.Contains(
             "\"flagKey\":\"header-redesign\",\"variant\":\"control\",\"evaluationReason\":\"targeting_match\","
-            + "\"timestampSec\":1741780820,\"count\":1",
+            + "\"timestampSec\":1741780820,\"count\":1,\"version\":\"1741780700\"}",
             body);
         Assert.Contains(
             "\"flagKey\":\"deleted-flag\",\"variant\":\"__default__\",\"evaluationReason\":\"error\","
-            + "\"errorCode\":\"flag_not_found\",\"timestampSec\":1741780820,\"count\":1",
+            + "\"errorCode\":\"flag_not_found\",\"timestampSec\":1741780820,\"count\":1}",
             body);
     }
 

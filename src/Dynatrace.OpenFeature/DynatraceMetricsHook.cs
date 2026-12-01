@@ -125,8 +125,8 @@ internal sealed class DynatraceMetricsHook : Hook
 
     private static string? ReadVersion<T>(FlagEvaluationDetails<T> details)
     {
-        var metadata = details.FlagMetadata;
-        return metadata is null ? null : metadata.GetString(VersionMetadataKey);
+        var version = details.FlagMetadata?.GetString(VersionMetadataKey);
+        return string.IsNullOrWhiteSpace(version) ? null : version;
     }
 
     /// <summary>The current time truncated to its 10-second epoch bucket.</summary>

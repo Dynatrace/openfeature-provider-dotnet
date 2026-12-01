@@ -364,16 +364,17 @@ internal sealed class EvaluationMetricsFlusher
 
         foreach (var flag in batch.Evaluations)
         {
-            foreach (var aggregate in flag.Value.Values)
+            foreach (var flagAggregate in flag.Value.Values)
             {
                 payload.Evaluations.Add(new EvaluationMetricsPayload.Evaluation
                 {
                     FlagKey = flag.Key,
-                    Variant = aggregate.Variant,
-                    EvaluationReason = aggregate.Reason,
-                    ErrorCode = aggregate.ErrorCode,
-                    TimestampSec = aggregate.TimestampSec,
-                    Count = aggregate.Count,
+                    Variant = flagAggregate.Variant,
+                    EvaluationReason = flagAggregate.Reason,
+                    ErrorCode = flagAggregate.ErrorCode,
+                    TimestampSec = flagAggregate.TimestampSec,
+                    Count = flagAggregate.Count,
+                    Version = flagAggregate.Version,
                 });
             }
         }
@@ -408,6 +409,9 @@ internal sealed class EvaluationMetricsFlusher
             public long TimestampSec { get; set; }
 
             public long Count { get; set; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? Version { get; set; }
         }
     }
 }

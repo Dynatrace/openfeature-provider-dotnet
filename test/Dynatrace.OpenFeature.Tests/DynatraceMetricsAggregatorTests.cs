@@ -87,31 +87,23 @@ public class DynatraceMetricsAggregatorTests
     }
 
     [Fact]
-    public void Record_DropsEvaluationsOnVersionMismatch()
+    public void Record_KeysEvaluationsByTheirFlagVersionRegardlessOfTheSetVersion()
     {
         var aggregator = new DynatraceMetricsAggregator();
-        aggregator.SetVersion("v1");
-        aggregator.Record("flag-a", "on", "static", null, 1741780820, "v1");
+        aggregator.SetVersion("1741780900");
 
-        // attempt to record under a different version while the map is non-empty
-        aggregator.Record("flag-b", "on", "static", null, 1741780820, "v2");
+        aggregator.Record("flag-a", "on", "static", null, 1741780820, "1741780800");
+        aggregator.Record("flag-a", "on", "static", null, 1741780820, "1741780900");
+        aggregator.Record("flag-a", "on", "static", null, 1741780820, "1741780900");
+        aggregator.Record("flag-a", "on", "static", null, 1741780820);
 
-        Assert.Equal(1, aggregator.Size);
-        Assert.Equal("v1", aggregator.Version);
-    }
-
-    [Fact]
-    public void Record_DropsEvaluationsOnVersionMismatchEvenWhenTheMapIsEmpty()
-    {
-        var aggregator = new DynatraceMetricsAggregator();
-        aggregator.SetVersion("v1");
-        aggregator.Drain();
-
-        // still rejected on an empty map; only SetVersion() changes the version
-        aggregator.Record("flag-a", "on", "static", null, 1741780820, "v2");
-
-        Assert.Equal(0, aggregator.Size);
-        Assert.Equal("v1", aggregator.Version); // version must not change via Record()
+        var batch = aggregator.Drain();
+        var flagA = batch.Evaluations["flag-a"];
+        Assert.Equal(3, flagA.Count); // nothing dropped for differing from the set version
+        Assert.Equal(1, flagA[new EvaluationMetricKey("on", "static", null, 1741780820, "1741780800")].Count);
+        Assert.Equal(2, flagA[new EvaluationMetricKey("on", "static", null, 1741780820, "1741780900")].Count);
+        Assert.Equal(1, flagA[new EvaluationMetricKey("on", "static", null, 1741780820)].Count);
+        Assert.Equal("1741780900", batch.Version); // the batch keeps the set version
     }
 
     [Theory]
