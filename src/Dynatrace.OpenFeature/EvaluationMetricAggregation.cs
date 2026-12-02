@@ -18,6 +18,8 @@ internal sealed class EvaluationMetricAggregation
 
     public long TimestampSec => Key.TimestampSec;
 
+    public string? Version => Key.Version;
+
     public long Count { get; private set; }
 
     public void Increment() => Count++;

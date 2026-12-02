@@ -165,42 +165,26 @@ public class DynatraceMetricsHookTests
         Assert.Equal(expectedBucket, aggregator.Snapshot()["flag"].Values.Single().TimestampSec);
     }
 
-    [Fact]
-    public async Task PassesTheVersionFromFlagMetadataToTheAggregator()
-    {
-        // the provider sets the version first; the hook passes the metadata one through for validation
-        var aggregator = VersionedAggregator();
-        var hook = new DynatraceMetricsHook(aggregator, Clock823);
-        var metadata = new ImmutableMetadata(new Dictionary<string, object> { ["version"] = "1741780800" });
-
-        await Run(hook, Details("header-redesign", "control", Reason.TargetingMatch, metadata: metadata));
-
-        Assert.Equal(1, aggregator.Size); // recorded: the version from the metadata matched the aggregator's
-        Assert.Equal("1741780800", aggregator.Version);
-    }
-
-    [Fact]
-    public async Task DropsEvaluationsWhoseMetadataVersionDiffersFromTheAggregators()
+    [Theory]
+    [InlineData("1741780800", "1741780800")] // same as the set version
+    [InlineData("1741780700", "1741780700")] // differs from the set version
+    [InlineData("", null)] // blank
+    [InlineData("  ", null)] // whitespace
+    [InlineData(42, null)] // not a string
+    [InlineData(null, null)] // no metadata
+    public async Task KeysTheEvaluationByTheVersionFromFlagMetadata(object? metadataVersion, string? expectedVersion)
     {
         var aggregator = VersionedAggregator();
         var hook = new DynatraceMetricsHook(aggregator, Clock823);
-        var metadata = new ImmutableMetadata(new Dictionary<string, object> { ["version"] = "some-other-version" });
+        var metadata = metadataVersion is null
+            ? null
+            : new ImmutableMetadata(new Dictionary<string, object> { ["version"] = metadataVersion });
 
         await Run(hook, Details("flag", "on", Reason.Static, metadata: metadata));
 
-        Assert.Equal(0, aggregator.Size);
-    }
-
-    [Fact]
-    public async Task IgnoresAMetadataVersionThatIsNotAString()
-    {
-        var aggregator = VersionedAggregator();
-        var hook = new DynatraceMetricsHook(aggregator, Clock823);
-        var metadata = new ImmutableMetadata(new Dictionary<string, object> { ["version"] = 42 });
-
-        await Run(hook, Details("flag", "on", Reason.Static, metadata: metadata));
-
-        Assert.Equal(1, aggregator.Size); // unreadable version means no check, not a crash and not a drop
+        var aggregate = aggregator.Snapshot()["flag"].Values.Single();
+        Assert.Equal(expectedVersion, aggregate.Version);
+        Assert.Equal(1, aggregate.Count);
     }
 
     [Fact]
