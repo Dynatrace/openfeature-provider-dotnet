@@ -4,8 +4,6 @@ The official [Dynatrace](https://dynatrace.com) [OpenFeature](https://openfeatur
 
 The provider evaluates flags in-process: on initialization it fetches your flag configuration from the Dynatrace CDN and keeps it up to date in the background, so evaluations are local and do not make a network call.
 
-> **Status:** Early alpha; not yet ready for production use.
-
 ## Installation
 
 ```bash
