@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/Dynatrace/openfeature-provider-dotnet/compare/v0.2.0...v0.2.1) (2026-12-07)
+
+
+### 🧹 Chore
+
+* remove one-off release-as overrides ([#35](https://github.com/Dynatrace/openfeature-provider-dotnet/issues/35)) ([0782364](https://github.com/Dynatrace/openfeature-provider-dotnet/commit/0782364a95650f3a4674ff5986cb9800d6f38a9e))
+
 ## [0.2.0](https://github.com/Dynatrace/openfeature-provider-dotnet/compare/v0.1.0-alpha...v0.2.0) (2026-12-03)
 
 
